@@ -271,6 +271,15 @@ class CommentView(LoginRequiredMixin, CreateView):
         self.object = self.model(user=self.request.user, post=post)
         return super().get_form_kwargs()
 
+    # これでも動作する。
+    # def form_valid(self,form):
+    #     comment = form.save(commit=False)
+    #     comment.user = self.request.user
+    #     post = get_object_or_404(Post,pk = self.kwargs['post_pk'])
+    #     comment.post = post
+    #     return super().form_valid(form)
+
+
 
 class PostLikeAPIView(LoginRequiredMixin, View):
     def post(self, request, *args, **kwargs):
