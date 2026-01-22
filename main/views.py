@@ -34,13 +34,27 @@ class PostListView(LoginRequiredMixin, ListView):
     ordering = ("-post_date",)
     paginate_by = 20
 
+    # 各コメントに最新のコメントを表示するためのコード追加版
     def get_queryset(self):
-        queryset = super().get_queryset().select_related("user")
+        queryset = super().get_queryset().select_related("user").prefetch_related('comments')
         if "follow" in self.request.GET:
             queryset = queryset.filter(
                 Q(user=self.request.user)
                 | Q(user__in=self.request.user.follow.all())
             )
+        elif "popular" in self.request.GET:
+            # 各postに対して、それぞれ何個のいいねがついているのかをカウントし、その個数をフィールドとしてつける。
+            queryset = queryset.annotate(like_count = Count('liked_users',distinct=True))
+            queryset = queryset.order_by('-like_count')
+            # for post in queryset:
+            #     print(f'post:{post.note},like_count:{post.like_count}')
+
+        for post in queryset:
+            latest_comment_q = post.comments.order_by('-post_date')[:1]
+            post.latest_comment = latest_comment_q[0] if latest_comment_q else None
+            # print(post.latest_comment)
+        queryset = queryset.annotate(comment_count = Count('comments',distinct=True))
+
         return queryset
 
 
