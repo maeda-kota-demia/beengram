@@ -36,7 +36,7 @@ class PostListView(LoginRequiredMixin, ListView):
 
     # 各コメントに最新のコメントを表示するためのコード追加版
     def get_queryset(self):
-        queryset = super().get_queryset().select_related("user").prefetch_related('comments')
+        queryset = super().get_queryset().select_related("user").prefetch_related('comments__user')
         if "follow" in self.request.GET:
             queryset = queryset.filter(
                 Q(user=self.request.user)
@@ -50,9 +50,8 @@ class PostListView(LoginRequiredMixin, ListView):
             #     print(f'post:{post.note},like_count:{post.like_count}')
 
         for post in queryset:
-            latest_comment_q = post.comments.order_by('-post_date')[:1]
-            post.latest_comment = latest_comment_q[0] if latest_comment_q else None
-            # print(post.latest_comment)
+            post.latest_comment = post.comments.order_by('-post_date').first()
+            # post.latest_comment = post.comments.last()
         queryset = queryset.annotate(comment_count = Count('comments',distinct=True))
 
         return queryset
@@ -149,7 +148,15 @@ class PostDetailView(LoginRequiredMixin, DetailView):
             super()
             .get_queryset()
             .select_related("user")
+            .prefetch_related('comments__user')
         )
+    
+    # def get_context_data(self, **kwargs):
+    #     context = super().get_context_data(**kwargs)
+    #     post = self.object
+    #     comments = post.comments.select_related('user')
+    #     context['comments'] = comments
+    #     return context
 
 
 class ProfileEditView(LoginRequiredMixin, UpdateView):
@@ -280,17 +287,23 @@ class CommentView(LoginRequiredMixin, CreateView):
     form_class = CommentForm
     success_url = reverse_lazy("home")
 
-    def get_form_kwargs(self):
-        post = get_object_or_404(Post, pk=self.kwargs["post_pk"])
-        self.object = self.model(user=self.request.user, post=post)
-        return super().get_form_kwargs()
+    # def get_form_kwargs(self):
+    #     post = get_object_or_404(Post, pk=self.kwargs["post_pk"])
+    #     self.object = self.model(user=self.request.user, post=post)
+    #     return super().get_form_kwargs()
 
     # これでも動作する。
-    # def form_valid(self,form):
-    #     comment = form.save(commit=False)
-    #     comment.user = self.request.user
+    def form_valid(self,form):
+        comment = form.save(commit=False)
+        comment.user = self.request.user
+        post = get_object_or_404(Post,pk = self.kwargs['post_pk'])
+        comment.post = post
+        comment.save()
+        return HttpResponseRedirect(self.get_success_url())
+    # def form_valid(self, form):
+    #     form.instance.user = self.request.user
     #     post = get_object_or_404(Post,pk = self.kwargs['post_pk'])
-    #     comment.post = post
+    #     form.instance.post = post
     #     return super().form_valid(form)
 
 
